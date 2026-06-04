@@ -34,10 +34,11 @@ async function deliverContactEmail({ name, email, company, message }) {
     const { Resend } = await import('resend')
     const resend = new Resend(process.env.RESEND_API_KEY)
     const fromAddress = process.env.CONTACT_FROM_EMAIL || 'Nexplan IT Website <onboarding@resend.dev>'
+    const toAddress = process.env.CONTACT_TO_EMAIL || 'info@nexplanit.com'
     const text = `New enterprise inquiry from nexplanit.com\n\nName: ${name}\nEmail: ${email}\nCompany: ${company || 'N/A'}\n\nMessage:\n${message}`
     const { error } = await resend.emails.send({
       from: fromAddress,
-      to: ['info@nexplanit.com'],
+      to: [toAddress],
       replyTo: email,
       subject: `New contact request from ${name}`,
       text,
