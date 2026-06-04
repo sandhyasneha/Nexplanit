@@ -22,7 +22,7 @@ function getSupabase() {
 }
 
 // Persist a contact submission. Prefers Supabase; falls back to MongoDB on any error.
-async function storeSubmission(database, submission) {
+async function storeSubmission(submission) {
   const supabase = getSupabase()
   if (supabase) {
     const { error } = await supabase.from('contact_messages').insert({
@@ -35,12 +35,13 @@ async function storeSubmission(database, submission) {
     if (!error) return 'supabase'
     console.error('Supabase insert error, falling back to MongoDB:', error)
   }
+  const database = await connectToMongo()
   await database.collection('contact_messages').insertOne(submission)
   return 'mongo'
 }
 
 // List recent submissions. Prefers Supabase; falls back to MongoDB.
-async function listSubmissions(database) {
+async function listSubmissions() {
   const supabase = getSupabase()
   if (supabase) {
     const { data, error } = await supabase
@@ -51,6 +52,7 @@ async function listSubmissions(database) {
     if (!error) return data || []
     console.error('Supabase select error, falling back to MongoDB:', error)
   }
+  const database = await connectToMongo()
   const messages = await database.collection('contact_messages')
     .find({})
     .sort({ createdAt: -1 })
@@ -60,6 +62,9 @@ async function listSubmissions(database) {
 }
 
 async function connectToMongo() {
+  if (!process.env.MONGO_URL) {
+    throw new Error('MONGO_URL is not configured')
+  }
   if (!client) {
     client = new MongoClient(process.env.MONGO_URL)
     await client.connect()
@@ -119,8 +124,6 @@ async function handleRoute(request, { params }) {
   const method = request.method
 
   try {
-    const db = await connectToMongo()
-
     if (route === '/root' && method === 'GET') {
       return handleCORS(NextResponse.json({ message: 'Hello World' }))
     }
@@ -153,7 +156,7 @@ async function handleRoute(request, { params }) {
         createdAt: new Date(),
       }
 
-      const storage = await storeSubmission(db, submission)
+      const storage = await storeSubmission(submission)
 
       const delivery = await deliverContactEmail({ name, email, company, message })
 
@@ -162,12 +165,13 @@ async function handleRoute(request, { params }) {
 
     // Admin helper - GET /api/contact (list recent submissions)
     if (route === '/contact' && method === 'GET') {
-      const cleaned = await listSubmissions(db)
+      const cleaned = await listSubmissions()
       return handleCORS(NextResponse.json(cleaned))
     }
 
     // Status endpoints - POST /api/status
     if (route === '/status' && method === 'POST') {
+      const db = await connectToMongo()
       const body = await request.json()
       if (!body.client_name) {
         return handleCORS(NextResponse.json({ error: 'client_name is required' }, { status: 400 }))
@@ -179,6 +183,7 @@ async function handleRoute(request, { params }) {
 
     // Status endpoints - GET /api/status
     if (route === '/status' && method === 'GET') {
+      const db = await connectToMongo()
       const statusChecks = await db.collection('status_checks').find({}).limit(1000).toArray()
       const cleanedStatusChecks = statusChecks.map(({ _id, ...rest }) => rest)
       return handleCORS(NextResponse.json(cleanedStatusChecks))
