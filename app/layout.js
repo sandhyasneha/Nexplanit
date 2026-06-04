@@ -88,6 +88,12 @@ const organizationJsonLd = {
     email: 'info@nexplanit.com',
     areaServed: 'Worldwide',
   },
+  sameAs: [
+    'https://x.com/Nexplanit_',
+    'https://www.youtube.com/@Nexplanit',
+    'https://www.facebook.com/profile.php?id=61590702537193',
+    'https://www.instagram.com/nexplanit/',
+  ],
 }
 
 const websiteJsonLd = {
