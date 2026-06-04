@@ -1,245 +1,195 @@
 #!/usr/bin/env python3
 """
-Backend API tests for Nexplan IT contact form with Supabase integration
-Tests the contact form API which stores submissions in Supabase (with MongoDB fallback)
+Backend API Test Suite for Nexplan IT Contact Form
+Tests POST /api/contact and GET /api/contact with Supabase storage
 """
 
 import requests
 import json
 import sys
 
-# Base URL from environment
 BASE_URL = "https://nexplan-preview.preview.emergentagent.com/api"
 
-def print_response(response, test_name):
-    """Print detailed response information"""
-    print(f"\n{'='*80}")
-    print(f"TEST: {test_name}")
-    print(f"{'='*80}")
-    print(f"Status Code: {response.status_code}")
-    print(f"Headers: {dict(response.headers)}")
-    try:
-        json_response = response.json()
-        print(f"Response Body: {json.dumps(json_response, indent=2)}")
-        return json_response
-    except:
-        print(f"Response Text: {response.text}")
-        return None
-
-def test_contact_form_supabase():
+def test_post_contact_supabase():
     """
-    Test 1: POST /api/contact with valid body to test Supabase storage
-    Expected: HTTP 200, ok:true, storage:"supabase" (or "mongo" if fallback)
+    Test POST /api/contact with valid payload.
+    CRITICAL: Verify storage='supabase' now that table exists.
     """
     print("\n" + "="*80)
-    print("TEST 1: POST /api/contact - Valid submission (Supabase storage test)")
+    print("TEST 1: POST /api/contact - Supabase Storage Verification")
     print("="*80)
     
     url = f"{BASE_URL}/contact"
     payload = {
-        "name": "Supabase Test",
-        "email": "sbtest@example.com",
-        "company": "SB Co",
-        "message": "Testing Supabase storage integration."
+        "name": "Supabase Live",
+        "email": "sblive@example.com",
+        "company": "Live Co",
+        "message": "Confirming Supabase storage is now active."
     }
     
     try:
+        print(f"\n📤 Sending POST request to: {url}")
+        print(f"📦 Payload: {json.dumps(payload, indent=2)}")
+        
         response = requests.post(url, json=payload, timeout=10)
-        json_response = print_response(response, "POST /api/contact - Valid Supabase Test")
         
-        # Verify response structure
-        print("\n--- VERIFICATION ---")
-        print(f"✓ HTTP Status: {response.status_code} (Expected: 200)")
+        print(f"\n📥 HTTP Status: {response.status_code}")
+        print(f"📄 Response Headers: {dict(response.headers)}")
         
-        if json_response:
-            print(f"✓ Response has 'ok' field: {json_response.get('ok')} (Expected: true)")
-            print(f"✓ Response has 'id' field: {json_response.get('id', 'MISSING')}")
-            print(f"✓ Response has 'emailSent' field: {json_response.get('emailSent')} (Expected: false - domain not verified)")
+        try:
+            response_json = response.json()
+            print(f"\n✅ FULL JSON RESPONSE:")
+            print(json.dumps(response_json, indent=2))
             
-            # CRITICAL: Report the storage field
-            storage_value = json_response.get('storage', 'MISSING')
-            print(f"\n🔍 CRITICAL - STORAGE FIELD: '{storage_value}'")
-            if storage_value == 'supabase':
-                print("   ✅ SUCCESS: Data stored in Supabase!")
-            elif storage_value == 'mongo':
-                print("   ⚠️  FALLBACK: Data stored in MongoDB (Supabase insert failed)")
-                print("   ⚠️  This likely means the 'contact_messages' table does not exist in Supabase")
-                print("   ⚠️  OR there's an RLS/permission issue")
-                print("   ⚠️  Main agent should tell user to run the table-creation SQL")
-            else:
-                print(f"   ❌ UNEXPECTED: storage field is '{storage_value}'")
-            
-            # Overall pass/fail
-            if response.status_code == 200 and json_response.get('ok') == True:
-                print("\n✅ TEST 1 PASSED: Valid submission accepted (HTTP 200, ok:true)")
-                return json_response.get('id'), storage_value
-            else:
-                print("\n❌ TEST 1 FAILED: Unexpected response")
-                return None, storage_value
-        else:
-            print("\n❌ TEST 1 FAILED: No JSON response")
-            return None, None
-            
-    except Exception as e:
-        print(f"\n❌ TEST 1 FAILED with exception: {e}")
-        return None, None
-
-def test_get_contact_list(expected_name="Supabase Test"):
-    """
-    Test 2: GET /api/contact - Verify the submission is in the list
-    Expected: Array containing the "Supabase Test" record, no _id leakage
-    """
-    print("\n" + "="*80)
-    print("TEST 2: GET /api/contact - List submissions")
-    print("="*80)
-    
-    url = f"{BASE_URL}/contact"
-    
-    try:
-        response = requests.get(url, timeout=10)
-        json_response = print_response(response, "GET /api/contact - List submissions")
-        
-        print("\n--- VERIFICATION ---")
-        print(f"✓ HTTP Status: {response.status_code} (Expected: 200)")
-        
-        if json_response and isinstance(json_response, list):
-            print(f"✓ Response is an array with {len(json_response)} items")
-            
-            # Look for the "Supabase Test" record
-            found = False
-            has_mongo_id = False
-            for item in json_response:
-                if item.get('name') == expected_name:
-                    found = True
-                    print(f"\n✅ Found '{expected_name}' record:")
-                    print(f"   - id: {item.get('id')}")
-                    print(f"   - name: {item.get('name')}")
-                    print(f"   - email: {item.get('email')}")
-                    print(f"   - company: {item.get('company')}")
-                    print(f"   - message: {item.get('message')}")
-                    print(f"   - createdAt/created_at: {item.get('createdAt') or item.get('created_at')}")
-                
-                # Check for MongoDB _id leakage
-                if '_id' in item:
-                    has_mongo_id = True
-                    print(f"\n⚠️  WARNING: MongoDB _id found in response: {item.get('_id')}")
-            
-            if not found:
-                print(f"\n⚠️  WARNING: '{expected_name}' record not found in list")
-                print("   This might mean:")
-                print("   - The record was stored in Supabase but GET is reading from MongoDB")
-                print("   - Or there's a timing issue")
-            
-            if not has_mongo_id:
-                print("\n✅ No MongoDB _id leakage detected")
+            # Critical checks
+            print(f"\n🔍 CRITICAL FIELD CHECKS:")
+            print(f"   - HTTP Status: {response.status_code} (expected: 200)")
+            print(f"   - ok: {response_json.get('ok')} (expected: true)")
+            print(f"   - id: {response_json.get('id')} (expected: UUID)")
+            print(f"   - emailSent: {response_json.get('emailSent')} (expected: false - domain not verified)")
+            print(f"   - storage: {response_json.get('storage')} (expected: 'supabase' ⚠️)")
             
             if response.status_code == 200:
-                print("\n✅ TEST 2 PASSED: GET /api/contact returns list")
-                return True
+                if response_json.get('storage') == 'supabase':
+                    print(f"\n✅ TEST PASSED: storage='supabase' - Supabase table is working!")
+                    return True, response_json
+                else:
+                    print(f"\n❌ TEST FAILED: storage='{response_json.get('storage')}' (expected 'supabase')")
+                    print(f"⚠️  This means Supabase insert failed and fell back to MongoDB.")
+                    print(f"⚠️  Check server logs for Supabase error details.")
+                    return False, response_json
             else:
-                print("\n❌ TEST 2 FAILED: Unexpected status code")
-                return False
-        else:
-            print("\n❌ TEST 2 FAILED: Response is not an array")
-            return False
+                print(f"\n❌ TEST FAILED: Expected HTTP 200, got {response.status_code}")
+                return False, response_json
+                
+        except json.JSONDecodeError as e:
+            print(f"\n❌ Failed to parse JSON response: {e}")
+            print(f"Raw response: {response.text}")
+            return False, None
             
-    except Exception as e:
-        print(f"\n❌ TEST 2 FAILED with exception: {e}")
-        return False
+    except requests.exceptions.RequestException as e:
+        print(f"\n❌ Request failed: {e}")
+        return False, None
 
-def test_invalid_submission():
+
+def test_get_contact_supabase():
     """
-    Test 3: POST /api/contact with invalid data (missing name)
-    Expected: HTTP 400, ok:false
+    Test GET /api/contact to verify the new record appears.
+    CRITICAL: Confirm it reads from Supabase with created_at field.
     """
     print("\n" + "="*80)
-    print("TEST 3: POST /api/contact - Invalid submission (missing name)")
+    print("TEST 2: GET /api/contact - Verify Supabase Record")
     print("="*80)
     
     url = f"{BASE_URL}/contact"
-    payload = {
-        "email": "test@example.com",
-        "message": "This should fail because name is missing"
-    }
     
     try:
-        response = requests.post(url, json=payload, timeout=10)
-        json_response = print_response(response, "POST /api/contact - Invalid (missing name)")
+        print(f"\n📤 Sending GET request to: {url}")
         
-        print("\n--- VERIFICATION ---")
-        print(f"✓ HTTP Status: {response.status_code} (Expected: 400)")
+        response = requests.get(url, timeout=10)
         
-        if json_response:
-            print(f"✓ Response has 'ok' field: {json_response.get('ok')} (Expected: false)")
-            print(f"✓ Response has 'error' field: {json_response.get('error', 'MISSING')}")
+        print(f"\n📥 HTTP Status: {response.status_code}")
+        
+        try:
+            response_json = response.json()
             
-            if response.status_code == 400 and json_response.get('ok') == False:
-                print("\n✅ TEST 3 PASSED: Invalid submission rejected (HTTP 400, ok:false)")
-                return True
+            if response.status_code == 200:
+                print(f"\n✅ HTTP 200 - Retrieved {len(response_json)} contact submissions")
+                
+                # Find the "Supabase Live" record
+                supabase_live_record = None
+                for record in response_json:
+                    if record.get('name') == 'Supabase Live':
+                        supabase_live_record = record
+                        break
+                
+                if supabase_live_record:
+                    print(f"\n✅ FOUND 'Supabase Live' record:")
+                    print(json.dumps(supabase_live_record, indent=2))
+                    
+                    # Check for Supabase fields
+                    print(f"\n🔍 FIELD VERIFICATION:")
+                    print(f"   - id: {supabase_live_record.get('id')} ✓")
+                    print(f"   - name: {supabase_live_record.get('name')} ✓")
+                    print(f"   - email: {supabase_live_record.get('email')} ✓")
+                    print(f"   - company: {supabase_live_record.get('company')} ✓")
+                    print(f"   - message: {supabase_live_record.get('message')} ✓")
+                    
+                    # Critical: Check for created_at (Supabase) vs createdAt (MongoDB)
+                    has_created_at = 'created_at' in supabase_live_record
+                    has_createdAt = 'createdAt' in supabase_live_record
+                    has_mongo_id = '_id' in supabase_live_record
+                    
+                    print(f"   - created_at (Supabase): {supabase_live_record.get('created_at')} {'✓' if has_created_at else '❌'}")
+                    print(f"   - createdAt (MongoDB): {supabase_live_record.get('createdAt')} {'(not present - good)' if not has_createdAt else '⚠️ MongoDB field'}")
+                    print(f"   - _id (MongoDB): {'❌ LEAKED' if has_mongo_id else '✓ Not present (good)'}")
+                    
+                    if has_created_at and not has_mongo_id:
+                        print(f"\n✅ TEST PASSED: Record has Supabase structure (created_at field, no _id)")
+                        return True
+                    elif has_createdAt:
+                        print(f"\n⚠️  WARNING: Record has MongoDB structure (createdAt field) - may be reading from MongoDB fallback")
+                        return False
+                    else:
+                        print(f"\n❌ TEST FAILED: Record structure unclear")
+                        return False
+                else:
+                    print(f"\n⚠️  'Supabase Live' record not found in response")
+                    print(f"📄 All records:")
+                    print(json.dumps(response_json, indent=2))
+                    return False
             else:
-                print("\n❌ TEST 3 FAILED: Unexpected response")
+                print(f"\n❌ TEST FAILED: Expected HTTP 200, got {response.status_code}")
+                print(f"Response: {response.text}")
                 return False
-        else:
-            print("\n❌ TEST 3 FAILED: No JSON response")
+                
+        except json.JSONDecodeError as e:
+            print(f"\n❌ Failed to parse JSON response: {e}")
+            print(f"Raw response: {response.text}")
             return False
             
-    except Exception as e:
-        print(f"\n❌ TEST 3 FAILED with exception: {e}")
+    except requests.exceptions.RequestException as e:
+        print(f"\n❌ Request failed: {e}")
         return False
 
+
 def main():
-    """Run all tests"""
     print("\n" + "="*80)
-    print("NEXPLAN IT CONTACT FORM API - SUPABASE INTEGRATION TESTS")
+    print("🧪 NEXPLAN IT CONTACT FORM - SUPABASE INTEGRATION TEST")
     print("="*80)
     print(f"Base URL: {BASE_URL}")
-    print("="*80)
+    print(f"Testing: POST /api/contact and GET /api/contact")
+    print(f"Expected: storage='supabase' (table now exists)")
     
-    results = []
+    # Test 1: POST /api/contact
+    test1_passed, post_response = test_post_contact_supabase()
     
-    # Test 1: Valid submission with Supabase storage
-    submission_id, storage_value = test_contact_form_supabase()
-    results.append(("POST /api/contact - Valid (Supabase test)", submission_id is not None))
-    
-    # Test 2: GET list of submissions
-    get_result = test_get_contact_list()
-    results.append(("GET /api/contact - List submissions", get_result))
-    
-    # Test 3: Invalid submission
-    invalid_result = test_invalid_submission()
-    results.append(("POST /api/contact - Invalid (missing name)", invalid_result))
+    # Test 2: GET /api/contact
+    test2_passed = test_get_contact_supabase()
     
     # Summary
     print("\n" + "="*80)
-    print("TEST SUMMARY")
+    print("📊 TEST SUMMARY")
     print("="*80)
-    for test_name, passed in results:
-        status = "✅ PASSED" if passed else "❌ FAILED"
-        print(f"{status}: {test_name}")
+    print(f"Test 1 - POST /api/contact: {'✅ PASSED' if test1_passed else '❌ FAILED'}")
+    print(f"Test 2 - GET /api/contact: {'✅ PASSED' if test2_passed else '❌ FAILED'}")
     
-    print("\n" + "="*80)
-    print("CRITICAL FINDING - STORAGE LOCATION")
-    print("="*80)
-    if storage_value == 'supabase':
-        print("✅ Data is being stored in SUPABASE")
-        print("   The Supabase integration is working correctly!")
-    elif storage_value == 'mongo':
-        print("⚠️  Data is being stored in MONGODB (fallback)")
-        print("   This means the Supabase insert failed.")
-        print("   Likely causes:")
-        print("   1. The 'contact_messages' table does not exist in Supabase")
-        print("   2. RLS (Row Level Security) is blocking the insert")
-        print("   3. Service role key doesn't have proper permissions")
-        print("\n   ACTION REQUIRED:")
-        print("   Main agent should tell the user to run the table-creation SQL in Supabase")
+    if test1_passed and test2_passed:
+        print(f"\n🎉 ALL TESTS PASSED - Supabase integration is working!")
+        sys.exit(0)
     else:
-        print(f"❌ UNEXPECTED storage value: '{storage_value}'")
-    
-    print("="*80)
-    
-    # Exit code
-    all_passed = all(passed for _, passed in results)
-    sys.exit(0 if all_passed else 1)
+        print(f"\n⚠️  SOME TESTS FAILED - Check details above")
+        if post_response and post_response.get('storage') == 'mongo':
+            print(f"\n🔍 DIAGNOSTIC: storage='mongo' indicates Supabase insert failed.")
+            print(f"   Possible causes:")
+            print(f"   1. Table 'contact_messages' doesn't exist in Supabase")
+            print(f"   2. RLS policies blocking insert")
+            print(f"   3. Service role key lacks permissions")
+            print(f"   4. Column mismatch (check table schema)")
+            print(f"\n   ACTION: Check Next.js server logs for Supabase error details:")
+            print(f"   sudo supervisorctl tail -f nextjs")
+        sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
