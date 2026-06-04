@@ -1,10 +1,63 @@
 import { MongoClient } from 'mongodb'
 import { v4 as uuidv4 } from 'uuid'
 import { NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
 
 // MongoDB connection
 let client
 let db
+
+// Supabase client (server-side, service role - bypasses RLS). Created once.
+let supabaseClient
+function getSupabase() {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null
+  if (!supabaseClient) {
+    supabaseClient = createClient(
+      process.env.SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY,
+      { auth: { persistSession: false } }
+    )
+  }
+  return supabaseClient
+}
+
+// Persist a contact submission. Prefers Supabase; falls back to MongoDB on any error.
+async function storeSubmission(database, submission) {
+  const supabase = getSupabase()
+  if (supabase) {
+    const { error } = await supabase.from('contact_messages').insert({
+      id: submission.id,
+      name: submission.name,
+      email: submission.email,
+      company: submission.company || null,
+      message: submission.message,
+    })
+    if (!error) return 'supabase'
+    console.error('Supabase insert error, falling back to MongoDB:', error)
+  }
+  await database.collection('contact_messages').insertOne(submission)
+  return 'mongo'
+}
+
+// List recent submissions. Prefers Supabase; falls back to MongoDB.
+async function listSubmissions(database) {
+  const supabase = getSupabase()
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('contact_messages')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100)
+    if (!error) return data || []
+    console.error('Supabase select error, falling back to MongoDB:', error)
+  }
+  const messages = await database.collection('contact_messages')
+    .find({})
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .toArray()
+  return messages.map(({ _id, ...rest }) => rest)
+}
 
 async function connectToMongo() {
   if (!client) {
@@ -100,21 +153,16 @@ async function handleRoute(request, { params }) {
         createdAt: new Date(),
       }
 
-      await db.collection('contact_messages').insertOne(submission)
+      const storage = await storeSubmission(db, submission)
 
       const delivery = await deliverContactEmail({ name, email, company, message })
 
-      return handleCORS(NextResponse.json({ ok: true, id: submission.id, emailSent: delivery.sent }))
+      return handleCORS(NextResponse.json({ ok: true, id: submission.id, emailSent: delivery.sent, storage }))
     }
 
     // Admin helper - GET /api/contact (list recent submissions)
     if (route === '/contact' && method === 'GET') {
-      const messages = await db.collection('contact_messages')
-        .find({})
-        .sort({ createdAt: -1 })
-        .limit(100)
-        .toArray()
-      const cleaned = messages.map(({ _id, ...rest }) => rest)
+      const cleaned = await listSubmissions(db)
       return handleCORS(NextResponse.json(cleaned))
     }
 

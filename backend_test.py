@@ -1,171 +1,245 @@
 #!/usr/bin/env python3
 """
-Backend API Test Suite for Nexplan IT Contact Form
-Tests email delivery with configured RESEND_API_KEY
+Backend API tests for Nexplan IT contact form with Supabase integration
+Tests the contact form API which stores submissions in Supabase (with MongoDB fallback)
 """
 
 import requests
 import json
-from datetime import datetime
+import sys
 
 # Base URL from environment
 BASE_URL = "https://nexplan-preview.preview.emergentagent.com/api"
 
-def print_section(title):
-    """Print a formatted section header"""
+def print_response(response, test_name):
+    """Print detailed response information"""
     print(f"\n{'='*80}")
-    print(f"  {title}")
-    print(f"{'='*80}\n")
+    print(f"TEST: {test_name}")
+    print(f"{'='*80}")
+    print(f"Status Code: {response.status_code}")
+    print(f"Headers: {dict(response.headers)}")
+    try:
+        json_response = response.json()
+        print(f"Response Body: {json.dumps(json_response, indent=2)}")
+        return json_response
+    except:
+        print(f"Response Text: {response.text}")
+        return None
 
-def test_contact_post_with_email():
-    """Test POST /api/contact with valid data - check email delivery"""
-    print_section("TEST 1: POST /api/contact - Email Delivery Test")
+def test_contact_form_supabase():
+    """
+    Test 1: POST /api/contact with valid body to test Supabase storage
+    Expected: HTTP 200, ok:true, storage:"supabase" (or "mongo" if fallback)
+    """
+    print("\n" + "="*80)
+    print("TEST 1: POST /api/contact - Valid submission (Supabase storage test)")
+    print("="*80)
     
     url = f"{BASE_URL}/contact"
     payload = {
-        "name": "Email Test",
-        "email": "visitor@example.com",
-        "company": "TestCo",
-        "message": "Please confirm email delivery works."
+        "name": "Supabase Test",
+        "email": "sbtest@example.com",
+        "company": "SB Co",
+        "message": "Testing Supabase storage integration."
     }
-    
-    print(f"📤 POST {url}")
-    print(f"📦 Payload: {json.dumps(payload, indent=2)}")
     
     try:
         response = requests.post(url, json=payload, timeout=10)
+        json_response = print_response(response, "POST /api/contact - Valid Supabase Test")
         
-        print(f"\n✅ HTTP Status: {response.status_code}")
-        print(f"📄 Response Headers: {dict(response.headers)}")
+        # Verify response structure
+        print("\n--- VERIFICATION ---")
+        print(f"✓ HTTP Status: {response.status_code} (Expected: 200)")
         
-        try:
-            response_json = response.json()
-            print(f"\n📋 FULL JSON RESPONSE:")
-            print(json.dumps(response_json, indent=2))
+        if json_response:
+            print(f"✓ Response has 'ok' field: {json_response.get('ok')} (Expected: true)")
+            print(f"✓ Response has 'id' field: {json_response.get('id', 'MISSING')}")
+            print(f"✓ Response has 'emailSent' field: {json_response.get('emailSent')} (Expected: false - domain not verified)")
             
-            # Check specific fields
-            print(f"\n🔍 Key Fields:")
-            print(f"   - ok: {response_json.get('ok')}")
-            print(f"   - emailSent: {response_json.get('emailSent')}")
-            print(f"   - id: {response_json.get('id')}")
-            
-            # Validation
-            if response.status_code == 200:
-                print(f"\n✅ HTTP 200 - SUCCESS")
+            # CRITICAL: Report the storage field
+            storage_value = json_response.get('storage', 'MISSING')
+            print(f"\n🔍 CRITICAL - STORAGE FIELD: '{storage_value}'")
+            if storage_value == 'supabase':
+                print("   ✅ SUCCESS: Data stored in Supabase!")
+            elif storage_value == 'mongo':
+                print("   ⚠️  FALLBACK: Data stored in MongoDB (Supabase insert failed)")
+                print("   ⚠️  This likely means the 'contact_messages' table does not exist in Supabase")
+                print("   ⚠️  OR there's an RLS/permission issue")
+                print("   ⚠️  Main agent should tell user to run the table-creation SQL")
             else:
-                print(f"\n❌ Expected HTTP 200, got {response.status_code}")
-                
-            if response_json.get('ok') == True:
-                print(f"✅ ok:true - SUCCESS")
-            else:
-                print(f"❌ Expected ok:true, got ok:{response_json.get('ok')}")
-                
-            email_sent = response_json.get('emailSent')
-            if email_sent == True:
-                print(f"✅ emailSent:true - Email was successfully sent via Resend")
-            elif email_sent == False:
-                print(f"⚠️  emailSent:false - Email NOT sent (EXPECTED for free Resend accounts)")
-                print(f"    Reason: Free Resend accounts may only send to account owner's email")
-                print(f"    This is ACCEPTABLE - submission should still persist")
-            else:
-                print(f"❌ emailSent field missing or invalid: {email_sent}")
-                
-            return response_json.get('id')
+                print(f"   ❌ UNEXPECTED: storage field is '{storage_value}'")
             
-        except json.JSONDecodeError:
-            print(f"❌ Failed to parse JSON response")
-            print(f"Raw response: {response.text}")
-            return None
+            # Overall pass/fail
+            if response.status_code == 200 and json_response.get('ok') == True:
+                print("\n✅ TEST 1 PASSED: Valid submission accepted (HTTP 200, ok:true)")
+                return json_response.get('id'), storage_value
+            else:
+                print("\n❌ TEST 1 FAILED: Unexpected response")
+                return None, storage_value
+        else:
+            print("\n❌ TEST 1 FAILED: No JSON response")
+            return None, None
             
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Request failed: {str(e)}")
-        return None
+    except Exception as e:
+        print(f"\n❌ TEST 1 FAILED with exception: {e}")
+        return None, None
 
-def test_contact_get_persistence(expected_id=None):
-    """Test GET /api/contact - verify persistence and no _id field"""
-    print_section("TEST 2: GET /api/contact - Verify Persistence")
+def test_get_contact_list(expected_name="Supabase Test"):
+    """
+    Test 2: GET /api/contact - Verify the submission is in the list
+    Expected: Array containing the "Supabase Test" record, no _id leakage
+    """
+    print("\n" + "="*80)
+    print("TEST 2: GET /api/contact - List submissions")
+    print("="*80)
     
     url = f"{BASE_URL}/contact"
     
-    print(f"📤 GET {url}")
-    
     try:
         response = requests.get(url, timeout=10)
+        json_response = print_response(response, "GET /api/contact - List submissions")
         
-        print(f"\n✅ HTTP Status: {response.status_code}")
+        print("\n--- VERIFICATION ---")
+        print(f"✓ HTTP Status: {response.status_code} (Expected: 200)")
         
-        try:
-            response_json = response.json()
+        if json_response and isinstance(json_response, list):
+            print(f"✓ Response is an array with {len(json_response)} items")
             
-            if isinstance(response_json, list):
-                print(f"\n📋 Retrieved {len(response_json)} contact submissions")
+            # Look for the "Supabase Test" record
+            found = False
+            has_mongo_id = False
+            for item in json_response:
+                if item.get('name') == expected_name:
+                    found = True
+                    print(f"\n✅ Found '{expected_name}' record:")
+                    print(f"   - id: {item.get('id')}")
+                    print(f"   - name: {item.get('name')}")
+                    print(f"   - email: {item.get('email')}")
+                    print(f"   - company: {item.get('company')}")
+                    print(f"   - message: {item.get('message')}")
+                    print(f"   - createdAt/created_at: {item.get('createdAt') or item.get('created_at')}")
                 
-                # Find the most recent submission
-                if response_json:
-                    latest = response_json[0]
-                    print(f"\n🔍 Latest Submission:")
-                    print(json.dumps(latest, indent=2))
-                    
-                    # Check for _id field (should NOT be present)
-                    if '_id' in latest:
-                        print(f"\n❌ FAIL: MongoDB _id field is leaking in response")
-                    else:
-                        print(f"\n✅ PASS: No _id field (correctly stripped)")
-                        
-                    # Check required fields
-                    required_fields = ['id', 'name', 'email', 'message', 'createdAt']
-                    missing_fields = [f for f in required_fields if f not in latest]
-                    
-                    if missing_fields:
-                        print(f"❌ Missing required fields: {missing_fields}")
-                    else:
-                        print(f"✅ All required fields present: {required_fields}")
-                        
-                    # If we have an expected_id, verify it's in the list
-                    if expected_id:
-                        ids = [item.get('id') for item in response_json]
-                        if expected_id in ids:
-                            print(f"\n✅ PASS: New submission (id={expected_id}) found in GET response")
-                        else:
-                            print(f"\n❌ FAIL: New submission (id={expected_id}) NOT found in GET response")
-                            print(f"   Available IDs: {ids[:5]}")  # Show first 5
-                else:
-                    print(f"\n⚠️  No submissions found in database")
-                    
+                # Check for MongoDB _id leakage
+                if '_id' in item:
+                    has_mongo_id = True
+                    print(f"\n⚠️  WARNING: MongoDB _id found in response: {item.get('_id')}")
+            
+            if not found:
+                print(f"\n⚠️  WARNING: '{expected_name}' record not found in list")
+                print("   This might mean:")
+                print("   - The record was stored in Supabase but GET is reading from MongoDB")
+                print("   - Or there's a timing issue")
+            
+            if not has_mongo_id:
+                print("\n✅ No MongoDB _id leakage detected")
+            
+            if response.status_code == 200:
+                print("\n✅ TEST 2 PASSED: GET /api/contact returns list")
+                return True
             else:
-                print(f"\n❌ Expected array response, got: {type(response_json)}")
-                print(json.dumps(response_json, indent=2))
-                
-        except json.JSONDecodeError:
-            print(f"❌ Failed to parse JSON response")
-            print(f"Raw response: {response.text}")
+                print("\n❌ TEST 2 FAILED: Unexpected status code")
+                return False
+        else:
+            print("\n❌ TEST 2 FAILED: Response is not an array")
+            return False
             
-    except requests.exceptions.RequestException as e:
-        print(f"❌ Request failed: {str(e)}")
+    except Exception as e:
+        print(f"\n❌ TEST 2 FAILED with exception: {e}")
+        return False
+
+def test_invalid_submission():
+    """
+    Test 3: POST /api/contact with invalid data (missing name)
+    Expected: HTTP 400, ok:false
+    """
+    print("\n" + "="*80)
+    print("TEST 3: POST /api/contact - Invalid submission (missing name)")
+    print("="*80)
+    
+    url = f"{BASE_URL}/contact"
+    payload = {
+        "email": "test@example.com",
+        "message": "This should fail because name is missing"
+    }
+    
+    try:
+        response = requests.post(url, json=payload, timeout=10)
+        json_response = print_response(response, "POST /api/contact - Invalid (missing name)")
+        
+        print("\n--- VERIFICATION ---")
+        print(f"✓ HTTP Status: {response.status_code} (Expected: 400)")
+        
+        if json_response:
+            print(f"✓ Response has 'ok' field: {json_response.get('ok')} (Expected: false)")
+            print(f"✓ Response has 'error' field: {json_response.get('error', 'MISSING')}")
+            
+            if response.status_code == 400 and json_response.get('ok') == False:
+                print("\n✅ TEST 3 PASSED: Invalid submission rejected (HTTP 400, ok:false)")
+                return True
+            else:
+                print("\n❌ TEST 3 FAILED: Unexpected response")
+                return False
+        else:
+            print("\n❌ TEST 3 FAILED: No JSON response")
+            return False
+            
+    except Exception as e:
+        print(f"\n❌ TEST 3 FAILED with exception: {e}")
+        return False
 
 def main():
     """Run all tests"""
     print("\n" + "="*80)
-    print("  NEXPLAN IT - CONTACT FORM EMAIL DELIVERY TEST")
-    print("  Testing with configured RESEND_API_KEY")
+    print("NEXPLAN IT CONTACT FORM API - SUPABASE INTEGRATION TESTS")
     print("="*80)
-    print(f"\n🌐 Base URL: {BASE_URL}")
-    print(f"⏰ Test Time: {datetime.now().isoformat()}")
+    print(f"Base URL: {BASE_URL}")
+    print("="*80)
     
-    # Test 1: POST with email delivery check
-    submission_id = test_contact_post_with_email()
+    results = []
     
-    # Test 2: GET to verify persistence
-    test_contact_get_persistence(expected_id=submission_id)
+    # Test 1: Valid submission with Supabase storage
+    submission_id, storage_value = test_contact_form_supabase()
+    results.append(("POST /api/contact - Valid (Supabase test)", submission_id is not None))
     
-    # Final summary
-    print_section("TEST SUMMARY")
-    print("✅ Test 1: POST /api/contact - Check response above for emailSent value")
-    print("✅ Test 2: GET /api/contact - Check persistence and _id stripping")
-    print("\n📝 IMPORTANT: emailSent:false is EXPECTED and ACCEPTABLE")
-    print("   Free Resend accounts may only send to account owner's email")
-    print("   Pass criteria: HTTP 200, ok:true, record persisted")
-    print("\n" + "="*80 + "\n")
+    # Test 2: GET list of submissions
+    get_result = test_get_contact_list()
+    results.append(("GET /api/contact - List submissions", get_result))
+    
+    # Test 3: Invalid submission
+    invalid_result = test_invalid_submission()
+    results.append(("POST /api/contact - Invalid (missing name)", invalid_result))
+    
+    # Summary
+    print("\n" + "="*80)
+    print("TEST SUMMARY")
+    print("="*80)
+    for test_name, passed in results:
+        status = "✅ PASSED" if passed else "❌ FAILED"
+        print(f"{status}: {test_name}")
+    
+    print("\n" + "="*80)
+    print("CRITICAL FINDING - STORAGE LOCATION")
+    print("="*80)
+    if storage_value == 'supabase':
+        print("✅ Data is being stored in SUPABASE")
+        print("   The Supabase integration is working correctly!")
+    elif storage_value == 'mongo':
+        print("⚠️  Data is being stored in MONGODB (fallback)")
+        print("   This means the Supabase insert failed.")
+        print("   Likely causes:")
+        print("   1. The 'contact_messages' table does not exist in Supabase")
+        print("   2. RLS (Row Level Security) is blocking the insert")
+        print("   3. Service role key doesn't have proper permissions")
+        print("\n   ACTION REQUIRED:")
+        print("   Main agent should tell the user to run the table-creation SQL in Supabase")
+    else:
+        print(f"❌ UNEXPECTED storage value: '{storage_value}'")
+    
+    print("="*80)
+    
+    # Exit code
+    all_passed = all(passed for _, passed in results)
+    sys.exit(0 if all_passed else 1)
 
 if __name__ == "__main__":
     main()
