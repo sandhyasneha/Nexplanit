@@ -2,42 +2,41 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { Menu, X, ShieldCheck, ExternalLink } from 'lucide-react'
+import { Menu, X, ExternalLink } from 'lucide-react'
 import { navLinks } from '@/lib/site-data'
+import { ThemeToggle } from './theme-toggle'
+
+function Logo() {
+  return (
+    <Link href="/" className="flex items-center gap-2">
+      <span className="inline-flex items-center rounded-md bg-white px-2 py-1 ring-1 ring-slate-200 dark:ring-slate-700">
+        <Image
+          src="/nexplanit-logo.png"
+          alt="Nexplan IT LLC - Integrated Enterprise IT Solutions logo"
+          width={140}
+          height={76}
+          priority
+          className="h-7 w-auto"
+        />
+      </span>
+    </Link>
+  )
+}
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
   const pathname = usePathname()
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12)
-    window.addEventListener('scroll', onScroll)
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
 
   useEffect(() => {
     setOpen(false)
   }, [pathname])
 
   return (
-    <header
-      className={`fixed top-0 z-50 w-full transition-all duration-300 ${
-        scrolled
-          ? 'border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl'
-          : 'border-b border-transparent bg-transparent'
-      }`}
-    >
+    <header className="fixed top-0 z-50 w-full border-b border-slate-200 bg-white/80 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/80">
       <nav className="container flex h-16 items-center justify-between" aria-label="Primary">
-        <Link href="/" className="group flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-emerald-500 shadow-lg shadow-blue-500/20">
-            <ShieldCheck className="h-5 w-5 text-white" />
-          </span>
-          <span className="text-lg font-bold tracking-tight text-white">
-            Nexplan<span className="text-blue-400"> IT</span>
-          </span>
-        </Link>
+        <Logo />
 
         <div className="hidden items-center gap-1 md:flex">
           {navLinks.map((l) => {
@@ -46,18 +45,23 @@ export default function Navbar() {
               <Link
                 key={l.href}
                 href={l.href}
-                className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
-                  active ? 'text-white' : 'text-slate-300 hover:text-white'
+                className={`relative rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? 'text-slate-900 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 {l.label}
-                {active && <span className="mt-1 block h-0.5 w-full rounded-full bg-gradient-to-r from-blue-400 to-emerald-400" />}
+                {active && (
+                  <span className="absolute inset-x-3 -bottom-px block h-0.5 rounded-full bg-gradient-to-r from-blue-500 to-emerald-500" />
+                )}
               </Link>
             )
           })}
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
+          <ThemeToggle />
           <a
             href="https://nexplan.io"
             target="_blank"
@@ -68,22 +72,25 @@ export default function Navbar() {
           </a>
         </div>
 
-        <button
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md text-slate-200 md:hidden"
-          onClick={() => setOpen((v) => !v)}
-          aria-label="Toggle menu"
-        >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <ThemeToggle />
+          <button
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-slate-700 dark:text-slate-200"
+            onClick={() => setOpen((v) => !v)}
+            aria-label="Toggle menu"
+          >
+            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
       </nav>
 
       {open && (
-        <div className="border-t border-slate-800 bg-slate-950/95 px-6 pb-6 pt-2 backdrop-blur-xl md:hidden">
+        <div className="border-t border-slate-200 bg-white/95 px-6 pb-6 pt-2 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/95 md:hidden">
           {navLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className="block rounded-md px-2 py-3 text-base font-medium text-slate-200 hover:text-white"
+              className="block rounded-md px-2 py-3 text-base font-medium text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
             >
               {l.label}
             </Link>

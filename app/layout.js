@@ -31,9 +31,7 @@ export const metadata = {
   authors: [{ name: 'Nexplan IT LLC' }],
   creator: 'Nexplan IT LLC',
   publisher: 'Nexplan IT LLC',
-  alternates: {
-    canonical: 'https://nexplanit.com',
-  },
+  alternates: { canonical: 'https://nexplanit.com' },
   openGraph: {
     type: 'website',
     locale: 'en_US',
@@ -61,23 +59,54 @@ export const metadata = {
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
+    googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 },
   },
   category: 'technology',
 }
 
+const organizationJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Nexplan IT LLC',
+  legalName: 'Nexplan IT LLC',
+  url: 'https://nexplanit.com',
+  logo: 'https://nexplanit.com/nexplanit-logo.png',
+  email: 'info@nexplanit.com',
+  description:
+    'Global enterprise IT software, cloud infrastructure, and AI-driven program governance. Provider of NexPlan, Network Drift, and the Enterprise Cross-Cloud Replication Platform.',
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: '2518 Frontera Rd',
+    addressLocality: 'McAllen',
+    addressRegion: 'TX',
+    postalCode: '78504',
+    addressCountry: 'US',
+  },
+  contactPoint: {
+    '@type': 'ContactPoint',
+    contactType: 'sales',
+    email: 'info@nexplanit.com',
+    areaServed: 'Worldwide',
+  },
+}
+
+const websiteJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Nexplan IT LLC',
+  url: 'https://nexplanit.com',
+  publisher: { '@type': 'Organization', name: 'Nexplan IT LLC' },
+}
+
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{__html:'window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);'}} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }} />
       </head>
-      <body className="bg-slate-950 text-slate-200 antialiased">
+      <body className="bg-white text-slate-900 antialiased transition-colors duration-300 dark:bg-slate-950 dark:text-slate-200">
         <Providers>
           <Navbar />
           <main>{children}</main>
