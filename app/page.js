@@ -115,7 +115,7 @@ const ProductSuite = () => (
           The Integrated Product Suite
         </h2>
         <p className="mt-4 text-slate-600 dark:text-slate-400">
-          Three proprietary platforms engineered for enterprise project management lifecycle automation, network compliance, and multi-cloud disaster recovery.
+          Proprietary platforms engineered for enterprise project management lifecycle automation and autonomous multi-cloud infrastructure engineering.
         </p>
       </Reveal>
 

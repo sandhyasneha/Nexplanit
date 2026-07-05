@@ -20,13 +20,13 @@ export const metadata = {
     'Enterprise project management lifecycle automation',
     'Agile PMP software tools',
     'AI automated program governance',
-    'Automated network drift detection',
-    'Real-time infrastructure configuration monitoring',
-    'Network state compliance software',
-    'Enterprise cross-cloud replication platform',
-    'Multi-cloud disaster recovery software',
-    'Zero downtime cloud migration online tools',
-    'Live database replication AWS Azure GCP',
+    'Autonomous multi-agent infrastructure engineering',
+    'Multi-cloud Infrastructure-as-Code automation',
+    'Terraform automation platform',
+    'AI DevOps automation',
+    'Multi-cloud cost optimization FinOps',
+    'Automated cloud compliance SOC2 GDPR HIPAA',
+    'Greenfield cloud blueprinting',
   ],
   authors: [{ name: 'Nexplan IT LLC' }],
   creator: 'Nexplan IT LLC',
@@ -39,7 +39,7 @@ export const metadata = {
     siteName: 'Nexplan IT LLC',
     title: 'Nexplan IT LLC | Enterprise IT Solutions & AI Program Governance',
     description:
-      'Global enterprise IT software, cloud infrastructure, and AI-driven program governance. Home of NexPlan, Network Drift, and the Enterprise Cross-Cloud Replication Platform.',
+      'Global enterprise IT software, cloud infrastructure, and AI-driven program governance. Home of NexPlan and ArchForm.',
     images: [
       {
         url: 'https://images.pexels.com/photos/17489163/pexels-photo-17489163.jpeg',
@@ -53,7 +53,7 @@ export const metadata = {
     card: 'summary_large_image',
     title: 'Nexplan IT LLC | Enterprise IT Solutions & AI Program Governance',
     description:
-      'Enterprise IT software, cloud infrastructure, and AI-driven program governance. NexPlan, Network Drift, and Cross-Cloud Replication.',
+      'Enterprise IT software, cloud infrastructure, and AI-driven program governance. NexPlan and ArchForm.',
     images: ['https://images.pexels.com/photos/17489163/pexels-photo-17489163.jpeg'],
   },
   robots: {

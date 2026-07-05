@@ -121,7 +121,7 @@ export default function Footer() {
       <div className="border-t border-slate-200 dark:border-slate-800">
         <div className="container py-6">
           <p className="text-center text-xs leading-relaxed text-slate-500">
-            &copy; 2026 Nexplan IT LLC. All rights reserved. NexPlan, Network Drift, and Enterprise Cross-Cloud Replication are registered trademarks of Nexplan IT LLC. Technical infrastructure deployed via secure enterprise Vercel networks.
+            &copy; 2026 Nexplan IT LLC. All rights reserved. NexPlan and ArchForm are registered trademarks of Nexplan IT LLC. Technical infrastructure deployed via secure enterprise Vercel networks.
           </p>
         </div>
       </div>
