@@ -110,6 +110,11 @@ export default function Footer() {
               </a>
             </li>
             <li>
+              <a href="https://arch.nexplan.io" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 transition-colors hover:text-blue-600 dark:text-slate-400 dark:hover:text-white">
+                ArchForm (arch.nexplan.io) <ExternalLink className="h-3 w-3" />
+              </a>
+            </li>
+            <li>
               <a href="https://docs.nexplan.io" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 transition-colors hover:text-blue-600 dark:text-slate-400 dark:hover:text-white">
                 docs.nexplan.io <ExternalLink className="h-3 w-3" />
               </a>

@@ -16,6 +16,9 @@ import {
   MailCheck,
   FlaskConical,
   TrendingUp,
+  Zap,
+  Cpu,
+  Cloud,
 } from 'lucide-react'
 import { Reveal, RevealItem } from '@/components/site/reveal'
 import { products } from '@/lib/site-data'
@@ -176,6 +179,17 @@ const ArchFormSection = () => (
                   Try the Greenfield Engine at arch.nexplan.io <ArrowRight className="h-4 w-4" />
                 </a>
               </div>
+              <div className="mt-6 flex flex-wrap gap-3">
+                {[
+                  { icon: Zap, label: 'Under 3 minutes to deploy' },
+                  { icon: Cpu, label: '4 autonomous AI agents' },
+                  { icon: Cloud, label: 'AWS · Azure · GCP' },
+                ].map((chip) => (
+                  <span key={chip.label} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-300">
+                    <chip.icon className="h-3.5 w-3.5 text-emerald-500" /> {chip.label}
+                  </span>
+                ))}
+              </div>
             </div>
             <div>
               <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-2xl shadow-emerald-500/10 dark:border-slate-800">
@@ -215,6 +229,14 @@ const ArchFormSection = () => (
                 <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{agent.desc}</p>
               </article>
             </RevealItem>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+          <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Compliance-checked against</span>
+          {['SOC 2', 'GDPR', 'HIPAA'].map((c) => (
+            <span key={c} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-white px-3 py-1 text-xs font-semibold text-emerald-600 dark:bg-slate-950/60 dark:text-emerald-400">
+              <ShieldCheck className="h-3.5 w-3.5" /> {c}
+            </span>
           ))}
         </div>
       </div>
