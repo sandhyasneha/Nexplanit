@@ -76,10 +76,10 @@ const organizationJsonLd = {
     'Global enterprise IT software, cloud infrastructure, and AI-driven program governance. Provider of NexPlan, Network Drift, and the Enterprise Cross-Cloud Replication Platform.',
   address: {
     '@type': 'PostalAddress',
-    streetAddress: '2518 Frontera Rd',
-    addressLocality: 'McAllen',
-    addressRegion: 'TX',
-    postalCode: '78504',
+    streetAddress: '1001 S Main Street, STE 600',
+    addressLocality: 'Kalispell',
+    addressRegion: 'MT',
+    postalCode: '59901',
     addressCountry: 'US',
   },
   contactPoint: {
